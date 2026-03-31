@@ -1,4 +1,5 @@
 from PIL import Image, ImageDraw, ImageFont
+import html
 import textwrap
 from bidi.algorithm import get_display
 import re
@@ -61,14 +62,38 @@ def calc_letters_per_line(text, font, img_width):
 
 def cleanup_and_format_text(text, language):
     #removes html tags, nikkudot and taamim.
+    if not text:
+        return ""
     text = text.replace('<br>', ' ')
     cleanr = re.compile('<.*?>')
     text = re.sub(cleanr, '', text)
+    text = html.unescape(text)
+    # Normalize HTML space characters (nbsp, thinsp, em/quad spaces, etc.) for PIL
+    for ch in (
+        "\u00a0",
+        "\u2000",
+        "\u2001",
+        "\u2002",
+        "\u2003",
+        "\u2004",
+        "\u2005",
+        "\u2006",
+        "\u2007",
+        "\u2008",
+        "\u2009",
+        "\u200a",
+        "\u202f",
+        "\u205f",
+    ):
+        text = text.replace(ch, " ")
+    # Remove zero-width / invisible formatting (zwnj, zwj, word joiner, BOM, etc.)
+    text = re.sub(r"[\u200b-\u200d\u2060\ufeff]", "", text)
     text = text.replace("—", "-")
     text = text.replace(u"\u05BE", " ")  #replace hebrew dash with ascii
 
     strip_cantillation_vowel_regex = re.compile("[^\u05d0-\u05f4\s^\x00-\x7F\x80-\xFF\u0100-\u017F\u0180-\u024F\u1E00-\u1EFF\u2000-\u206f]")
     text = strip_cantillation_vowel_regex.sub('', text)
+    text = re.sub(r"\s+", " ", text).strip()
     text = smart_truncate(text)
     return text
 
